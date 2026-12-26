@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>9В — Расписание</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: transparent; padding: 8px; }
+    .card {
+      background: rgba(24, 26, 31, 0.92);
+      color: #f3f4f6;
+      border-radius: 20px;
+      padding: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+    .sub { font-size: 13px; color: #9ca3af; margin-bottom: 12px; }
+    .bar { height: 6px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; width: 0%; background: #60a5fa; transition: width 0.3s; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="title" class="title">Загрузка...</div>
+    <div id="sub" class="sub">9В класс</div>
+    <div class="bar"><div id="fill" class="fill"></div></div>
+  </div>
+
+  <script>
+    const bellsByDay = {
+      // Понедельник и четверг
+      1: [
+        ["08:30", "09:00"], ["09:10", "09:50"], ["10:10", "10:50"], ["11:05", "11:45"],
+        ["11:55", "12:35"], ["12:45", "13:25"], ["13:30", "14:00"], ["14:05", "14:45"]
+      ],
+      // Вторник, среда, пятница
+      2: [
+        ["08:30", "09:10"], ["09:25", "10:05"], ["10:25", "11:05"], ["11:15", "11:55"],
+        ["12:05", "12:45"], ["13:00", "13:40"], ["13:45", "14:25"]
+      ],
+      // Суббота
+      6: [
+        ["09:00", "09:40"], ["09:50", "10:30"], ["10:40", "11:20"],
+        ["11:30", "12:10"], ["12:20", "13:00"], ["13:10", "13:50"]
+      ]
+    };
+    bellsByDay[4] = bellsByDay[1];
+    bellsByDay[3] = bellsByDay[2];
+    bellsByDay[5] = bellsByDay[2];
+
+    // Расписание для 9В (null — если урока нет / окно)
+    const schedule = {
+      1: ["Алгебра", "Труд", "Информатика", "ВиС", "Обществознание", "Физика", "Литература"],
+      2: ["География", "Химия", "Русский язык", "Физика", "ОБЗР", "Геометрия", "Литература"],
+      3: ["Физика", "Биология", "Физ-ра", "Алгебра", "География", "Англ. яз", "Заним. РЯ"],
+      4: [null, "История", "Биология", "Русский язык", "Литература", "Англ. яз", "Геометрия"],
+      5: ["История", "Химия", "Физ-ра", "Русский язык", "Англ. яз", "Алгебра"]
+    };
+
+    const toMin = (t) => {
+      const [h, m] = t.split(":").map(Number);
+      return h * 60 + m;
+    };
+
+    function render() {
+      const now = new Date();
+      const day = now.getDay();
+      const cur = now.getHours() * 60 + now.getMinutes();
+      const raw = schedule[day] || [];
+      const bells = bellsByDay[day] || [];
+
+      const lessons = [];
+      for (let i = 0; i < raw.length; i++) {
+        if (raw[i] && bells[i]) {
+          lessons.push({
+            num: i + 1,
+            name: raw[i],
+            start: toMin(bells[i][0]),
+            end: toMin(bells[i][1]),
+            startStr: bells[i][0],
+            endStr: bells[i][1]
+          });
+        }
+      }
+
+      let title = "Выходной";
+      let sub = "Занятий нет";
+      let prog = 0;
+
+      if (lessons.length > 0) {
+        const first = lessons[0];
+        const last = lessons[lessons.length - 1];
+
+        if (cur < first.start) {
+          title = `До ${first.num} урока: ${first.start - cur} мин`;
+          sub = `В ${first.startStr} · ${first.name}`;
+        } else if (cur >= last.end) {
+          title = "Уроки закончились";
+          sub = "На сегодня всё";
+          prog = 100;
+        } else {
+          for (let i = 0; i < lessons.length; i++) {
+            const l = lessons[i];
+            const next = lessons[i + 1];
+            if (cur >= l.start && cur < l.end) {
+              title = `${l.name} · ${l.end - cur} мин`;
+              sub = next ? `${l.num} урок (до ${l.endStr}) · далее: ${next.name}` : `${l.num} урок (до ${l.endStr})`;
+              prog = Math.round(((cur - l.start) / (l.end - l.start)) * 100);
+              break;
+            }
+            if (next && cur >= l.end && cur < next.start) {
+              title = `Перемена · ${next.start - cur} мин`;
+              sub = `Далее (${next.num} ур., ${next.startStr}): ${next.name}`;
+              prog = Math.round(((cur - l.end) / (next.start - l.end)) * 100);
+              break;
+            }
+          }
+        }
+      }
+
+      document.getElementById("title").textContent = title;
+      document.getElementById("sub").textContent = sub;
+      document.getElementById("fill").style.width = `${prog}%`;
+    }
+
+    render();
+    setInterval(render, 15000);
+  </script>
+</body>
+</html>
